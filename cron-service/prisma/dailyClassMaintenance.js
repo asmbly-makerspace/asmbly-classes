@@ -19,6 +19,17 @@ async function connectArchCat(model, archCatName, catId) {
 	return record;
 }
 
+// Neon's event search used to return times as "19:00:00". Since about
+// Dec 12, 2026 it returns "07:00:00 PM Central Time - Chicago". Accept both.
+function parseNeonDateTime(date, time) {
+	const zone = 'America/Chicago';
+	const twelveHour = DateTime.fromFormat(`${date} ${time}`, "yyyy-MM-dd h:mm:ss a 'Central Time - Chicago'", { zone });
+	if (twelveHour.isValid) {
+		return twelveHour.toJSDate();
+	}
+	return DateTime.fromISO(date + 'T' + (time ? time : '00:00:00'), { zone }).toJSDate();
+}
+
 async function main(config) {
 
 	console.log('');
@@ -88,11 +99,8 @@ async function main(config) {
 			}
         })
 
-		const startDateTimeString = event['Event Start Date'] + 'T' + (event['Event Start Time'] ? event['Event Start Time'] : '00:00:00');
-		const endDateTimeString = event['Event End Date'] + 'T' + (event['Event End Time'] ? event['Event End Time'] : '00:00:00');
-
-		const startDateTime = DateTime.fromISO(startDateTimeString, { zone: 'America/Chicago' }).toJSDate();
-		const endDateTime = DateTime.fromISO(endDateTimeString, { zone: 'America/Chicago' }).toJSDate();
+		const startDateTime = parseNeonDateTime(event['Event Start Date'], event['Event Start Time']);
+		const endDateTime = parseNeonDateTime(event['Event End Date'], event['Event End Time']);
 
         if (typeof exists !== 'undefined' && exists !== null && DateTime.fromJSDate(startDateTime).equals(DateTime.fromJSDate(exists.startDateTime)) && DateTime.fromJSDate(endDateTime).equals(DateTime.fromJSDate(exists.endDateTime)) && parseInt(event['Actual Registrants']) === exists.attendeeCount && event['Event Topic'] === exists.teacher.name) {
             continue;
