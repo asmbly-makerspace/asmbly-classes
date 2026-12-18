@@ -23,9 +23,9 @@ async function connectArchCat(model, archCatName, catId) {
 // Dec 12, 2026 it returns "07:00:00 PM Central Time - Chicago". Accept both.
 function parseNeonDateTime(date, time) {
 	const zone = 'America/Chicago';
-	const twelveHourTime = time ? time.match(/^(\d{1,2}:\d{2}:\d{2} [AP]M)\b/i) : null;
-	if (twelveHourTime) {
-		return DateTime.fromFormat(`${date} ${twelveHourTime[1].toUpperCase()}`, 'yyyy-MM-dd h:mm:ss a', { zone }).toJSDate();
+	const twelveHour = DateTime.fromFormat(`${date} ${time}`, "yyyy-MM-dd h:mm:ss a 'Central Time - Chicago'", { zone });
+	if (twelveHour.isValid) {
+		return twelveHour.toJSDate();
 	}
 	return DateTime.fromISO(date + 'T' + (time ? time : '00:00:00'), { zone }).toJSDate();
 }
