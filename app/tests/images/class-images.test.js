@@ -1,8 +1,9 @@
-import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+import { expect, test } from 'vitest';
 
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(testDirectory, '../../..');
@@ -131,3 +132,23 @@ test('new class image filenames do not look like generated duplicate variants', 
 		].join('\n')
 	).toEqual([]);
 });
+
+// The app build resizes every class image, so one it can't read breaks the deploy.
+// Pull requests that only change photos skip the build and rely on this check.
+test('changed class images can be read', async () => {
+	const changedImages = getImageChanges()
+		.filter((change) => change.status !== 'D')
+		.map((change) => change.newPath ?? change.path)
+		.filter((changedPath) => supportedImageExtension.test(changedPath));
+	const unreadable = [];
+
+	for (const changedPath of changedImages) {
+		try {
+			await sharp(path.join(repositoryRoot, changedPath)).stats();
+		} catch (error) {
+			unreadable.push(`${path.basename(changedPath)}: ${error.message}`);
+		}
+	}
+
+	expect(unreadable).toEqual([]);
+}, 60_000);

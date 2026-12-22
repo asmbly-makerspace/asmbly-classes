@@ -85,6 +85,7 @@ Run from `app/`.
 | Command                | What it runs                                                                                  |
 | ---------------------- | --------------------------------------------------------------------------------------------- |
 | `npm test`             | **Unit tests** (Vitest) — colocated `*.test.js` files; mock external deps, no Docker needed.  |
+| `npm run test:images`  | Just the class photo checks, which are also part of `npm test`.                                 |
 | `npm run test:watch`   | Same suite in watch mode for local iteration.                                                 |
 | `npm run test:db:up`   | Start the Postgres test container (required before E2E).                                      |
 | `npm run test:e2e`     | **End-to-end tests** (Playwright) — drive Chromium against a real SvelteKit + Postgres stack. |
@@ -95,7 +96,9 @@ First-time E2E setup: `npx playwright install chromium` (browser binaries) and `
 
 The E2E suite runs against a Postgres container seeded from `dev/dev-db.sql` — the same dump used for local dev. The fresher that dump is, the more representative the tests are; running them against stale seed data may pass while real production data would fail.
 
-CI posts a coverage report on each PR, generated from the **unit** suite only (`npm test -- --coverage`). E2E tests aren't instrumented, so the percentages reflect only what the unit/Vitest tests exercise. Run locally the same way to preview the report at `app/coverage/index.html`, which is git-ignored.
+In CI, a PR that only changes class photos (`app/src/lib/images/`) runs just `npm run test:images`, skipping the unit tests, app build and E2E tests. Any other PR runs everything.
+
+CI posts a coverage report on every other PR, generated from the **unit** suite only (`npm test -- --coverage`). E2E tests aren't instrumented, so the percentages reflect only what the unit/Vitest tests exercise. Run locally the same way to preview the report at `app/coverage/index.html`, which is git-ignored.
 
 ## Environment variables
 

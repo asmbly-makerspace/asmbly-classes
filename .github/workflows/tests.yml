@@ -9,14 +9,69 @@ on:
       - '.github/workflows/tests.yml'
 
 jobs:
-  unit:
-    name: Unit tests
+  changes:
+    name: Find what changed
     runs-on: ubuntu-latest
+    outputs:
+      photos_only: ${{ steps.diff.outputs.photos_only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Anything other than a class photo, or no changes found, runs the full tests.
+      - name: Check for a photo-only pull request
+        id: diff
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          files=$(git -c core.quotePath=false diff --name-only --no-renames "origin/$BASE_REF...HEAD")
+          photos='^app/src/lib/images/[^/]+\.(avif|gif|heif|jpeg|jpg|png|tiff|webp)$'
+          if [[ -n $files ]] && ! grep -qvE "$photos" <<<"$files"; then
+            photos_only=true
+          else
+            photos_only=false
+          fi
+          echo "photos_only=$photos_only" | tee -a "$GITHUB_OUTPUT"
+
+  # The only tests for a photo-only pull request. Other pull requests run these
+  # same checks as part of the unit tests.
+  photos:
+    name: Class photo checks
+    runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.photos_only == 'true'
     defaults:
       run:
         working-directory: ./app
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*' # same as app/Dockerfile (node:lts)
+          cache: 'npm'
+          cache-dependency-path: './app/package-lock.json'
+
+      - run: npm ci
+
+      - name: Check class photos
+        run: npm run test:images
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.photos_only != 'true'
+    defaults:
+      run:
+        working-directory: ./app
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the image checks compare with the base branch
 
       - uses: actions/setup-node@v7
         with:
